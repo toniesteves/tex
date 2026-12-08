@@ -19,10 +19,11 @@ struct FsChanged {
     paths: Vec<String>,
 }
 
+/// Async, and without holding the lock while watching: a recursive watch adds one inotify watch per subfolder
+/// (`.git` and `.venv` included), which takes seconds in a big folder and would freeze the window.
 #[tauri::command]
-pub fn watch_project(app: AppHandle, state: tauri::State<'_, Watchers>, root: String) -> CmdResult<()> {
-    let mut watchers = state.0.lock().unwrap();
-    if watchers.contains_key(&root) {
+pub async fn watch_project(app: AppHandle, state: tauri::State<'_, Watchers>, root: String) -> CmdResult<()> {
+    if state.0.lock().unwrap().contains_key(&root) {
         return Ok(());
     }
     let (tx, rx) = channel();
@@ -30,7 +31,7 @@ pub fn watch_project(app: AppHandle, state: tauri::State<'_, Watchers>, root: St
     watcher.watch(Path::new(&root), RecursiveMode::Recursive).map_err(err)?;
     let thread_root = root.clone();
     std::thread::spawn(move || forward(&app, &thread_root, &rx));
-    watchers.insert(root, watcher);
+    state.0.lock().unwrap().entry(root).or_insert(watcher);
     Ok(())
 }
 
