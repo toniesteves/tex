@@ -19,8 +19,9 @@ fn launch_paths() -> Vec<String> {
 }
 
 fn main() {
-    // WebKitGTK's DMA-BUF renderer flickers on hover with NVIDIA drivers; the older path does not.
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+    // WebKitGTK's DMA-BUF renderer flickers on hover with NVIDIA drivers; the older path does not. Only while the
+    // NVIDIA driver is loaded: on Intel graphics the older path stops repainting the window after its first frame.
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && std::path::Path::new("/proc/driver/nvidia/version").exists() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
     let app = tauri::Builder::default()
